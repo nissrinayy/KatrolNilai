@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Katrol Nilai</title>
+<meta name="claude:search" content="Alat katrol nilai untuk guru. Atur bobot ASAS, ASTS, harian, kehadiran, sikap dan keaktifan, tentukan target nilai terendah dan tertinggi, lalu nilai akhir dan peringkat dihitung otomatis. Nilai asli tetap tersimpan di tabel. Mirip kalkulator nilai atau lembar nilai rapor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: pengaturan di atas, ringkasan angka, lalu tabel lebar dengan kolom nama menempel di kiri. */
+:root{
+  --bg:#f3f6f6; --surface:#ffffff; --ink:#10201f; --muted:#5b6d6c; --line:#d9e3e2;
+  --accent:#0f6b63; --accent-soft:#dff1ee; --accent-ink:#ffffff;
+  --warn:#9a5b00; --warn-soft:#fff1d6; --bad:#b42318; --bad-soft:#fde8e6; --good:#157347;
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1615; --surface:#142321; --ink:#e6f1ef; --muted:#93aaa7; --line:#25403d;
+    --accent:#4cc7b9; --accent-soft:#17403c; --accent-ink:#062421;
+    --warn:#f0b756; --warn-soft:#3a2d12; --bad:#ff8a7e; --bad-soft:#3d1c19; --good:#5fd093;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1615; --surface:#142321; --ink:#e6f1ef; --muted:#93aaa7; --line:#25403d;
+  --accent:#4cc7b9; --accent-soft:#17403c; --accent-ink:#062421;
+  --warn:#f0b756; --warn-soft:#3a2d12; --bad:#ff8a7e; --bad-soft:#3d1c19; --good:#5fd093;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+h1,h2{text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 56px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;flex-direction:column;gap:4px}
+.top h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.top p{margin:0;color:var(--muted);max-width:60ch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+</style>
+<main class="wrap">
+  <header class="top">
+    <h1>Katrol Nilai</h1>
+    <p>Atur bobot dan target nilai. Nilai akhir dan peringkat dihitung otomatis, nilai asli siswa tetap tersimpan di tabel.</p>
+  </header>
+
+<style>
+.grid-w{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--muted)}
+.fld input[type=number],.fld select{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-weight:600}
+.inwrap{position:relative}
+.inwrap span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+.inwrap input{padding-right:30px!important}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.sep{border:0;border-top:1px solid var(--line);margin:0}
+</style>
+  <section class="card" aria-labelledby="h-bobot">
+    <h2 id="h-bobot">Bobot komponen <span id="wTotal" class="pill">100%</span></h2>
+    <div class="grid-w" id="weights"></div>
+    <p class="hint" id="wHint">Jika total bukan 100%, bobot tetap dihitung proporsional.</p>
+    <hr class="sep">
+    <h2>Target nilai</h2>
+    <div class="row2">
+      <div class="fld"><label for="tmin">Nilai akhir terendah</label><div class="inwrap"><input id="tmin" type="number" inputmode="decimal" min="0" max="100" step="1"></div></div>
+      <div class="fld"><label for="tmax">Nilai akhir tertinggi</label><div class="inwrap"><input id="tmax" type="number" inputmode="decimal" min="0" max="100" step="1"></div></div>
+      <div class="fld"><label for="dec">Pembulatan</label>
+        <select id="dec"><option value="0">Bilangan bulat</option><option value="1">1 angka desimal</option><option value="2">2 angka desimal</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="nodrop"><span>Jangan turunkan nilai. Hasil katrol tidak boleh lebih kecil dari nilai asli.</span></label>
+  </section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.stat small{color:var(--muted);font-size:12px;font-weight:600}
+.stat b{font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat em{font-style:normal;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stat.hl{background:var(--accent-soft);border-color:transparent}
+.stat.hl b{color:var(--accent)}
+</style>
+  <section class="stats" id="stats" aria-label="Ringkasan"></section>
+
+<style>
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar .grow{flex:1}
+.btn{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{height:38px;padding:0 12px;border:0;background:var(--surface);font-weight:600;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.sample{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600}
+.imp{display:none;flex-direction:column;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:12px}
+.imp.open{display:flex}
+.imp textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.msg{font-size:13px;color:var(--good);font-weight:600;min-height:18px}
+.msg.err{color:var(--bad)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;max-height:70vh;overflow-y:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;font-variant-numeric:tabular-nums}
+th,td{padding:0;border-bottom:1px solid var(--line);background:var(--surface);text-align:center}
+thead th{position:sticky;top:0;z-index:3;font-size:12px;font-weight:700;padding:8px 6px;background:var(--surface);border-bottom:2px solid var(--line);white-space:nowrap}
+thead th small{display:block;font-weight:600;color:var(--muted)}
+th.nm,td.nm{position:sticky;left:0;z-index:2;text-align:left;min-width:170px;border-right:1px solid var(--line)}
+thead th.nm{z-index:4}
+td.no{width:40px;color:var(--muted);font-size:12px}
+td input{width:100%;height:42px;border:0;background:transparent;text-align:center;padding:0 4px;font-size:14px}
+td.nm input{text-align:left;padding:0 10px;font-weight:600}
+td input:focus{background:var(--accent-soft);outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+td input.over{background:var(--bad-soft);color:var(--bad)}
+td.raw{color:var(--muted);font-weight:600;min-width:74px}
+td.fin{font-weight:800;color:var(--accent);background:var(--accent-soft);min-width:80px;font-size:15px}
+td.rk{font-weight:700;min-width:64px}
+td.rk.top{color:var(--accent)}
+td.act{width:44px}
+.del{width:36px;height:36px;border:0;background:transparent;color:var(--muted);font-size:20px;border-radius:8px;cursor:pointer}
+.del:hover{color:var(--bad);background:var(--bad-soft)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+</style>
+  <section class="card" aria-labelledby="h-nilai">
+    <h2 id="h-nilai">Nilai siswa <span class="pill" id="count">0 siswa</span></h2>
+    <div id="sampleNote" class="sample" hidden>Ini data contoh. Hapus lewat tombol Kosongkan, lalu isi atau tempel nilai kelasmu.</div>
+    <div class="bar">
+      <button class="btn primary" id="btnAdd" type="button">+ Tambah siswa</button>
+      <button class="btn" id="btnImp" type="button">Tempel dari Excel</button>
+      <span class="grow"></span>
+      <div class="seg" role="group" aria-label="Urutan tabel">
+        <button type="button" id="sortInput" aria-pressed="true">Urut input</button>
+        <button type="button" id="sortRank" aria-pressed="false">Urut peringkat</button>
+      </div>
+    </div>
+
+    <div class="imp" id="imp">
+      <p class="hint">Salin dari Excel atau Google Sheets dengan urutan kolom: Nama, ASAS, ASTS, Harian, Kehadiran, Sikap, Keaktifan. Satu siswa satu baris. Baris judul dikenali otomatis.</p>
+      <textarea id="impText" aria-label="Data nilai yang ditempel" placeholder="Ani&#9;88&#9;85&#9;90&#9;100&#9;90&#9;80"></textarea>
+      <div class="bar">
+        <button class="btn primary" type="button" id="impReplace">Ganti semua data</button>
+        <button class="btn" type="button" id="impAppend">Tambahkan ke tabel</button>
+        <button class="btn" type="button" id="impClose">Tutup</button>
+      </div>
+    </div>
+
+    <div class="tw" id="tw">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="bar">
+      <button class="btn" id="btnCopy" type="button">Salin hasil (untuk Excel)</button>
+      <button class="btn danger" id="btnClear" type="button">Kosongkan</button>
+      <span class="msg" id="msg" role="status"></span>
+    </div>
+    <p class="hint">Rumus: nilai asli = jumlah (nilai × bobot) ÷ total bobot. Nilai akhir = nilai asli yang diskalakan lurus sehingga nilai asli terendah menjadi target terendah dan nilai asli tertinggi menjadi target tertinggi. Urutan siswa tidak berubah.</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  var COMP = ["ASAS","ASTS","Harian","Kehadiran","Sikap","Keaktifan"];
+  var KEY = "katrol-nilai-v1";
+  var SAMPLE = [
+    ["Ani",78,70,82,100,90,75],["Eka",65,60,70,90,85,70],["Cici",88,84,90,100,95,90],
+    ["Budi",52,48,60,80,80,60],["Dedi",70,66,74,95,85,65],["Fira",92,90,88,100,95,95],
+    ["Gilang",58,55,66,85,80,60],["Hana",81,76,84,100,90,80]
+  ];
+  var st = load() || fresh(true);
+
+  function fresh(sample){
+    return {
+      w:[30,20,25,10,10,5], tmin:75, tmax:98, dec:0, nodrop:false, sort:"input", sample:!!sample,
+      students: sample ? SAMPLE.map(function(r){return {n:r[0], s:r.slice(1).map(String)};}) : []
+    };
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY); if(!raw) return null;
+      var o = JSON.parse(raw);
+      if(!o || !Array.isArray(o.students) || !Array.isArray(o.w) || o.w.length!==6) return null;
+      return o;
+    }catch(e){return null;}
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+
+  var $ = function(id){return document.getElementById(id);};
+  var tbody=$("tbody"), thead=$("thead");
+
+  function num(v){
+    var t = String(v==null?"":v).trim().replace(",",".");
+    if(t==="") return null;
+    var x = Number(t); return isFinite(x) ? x : null;
+  }
+  function fmt(x, d){ if(x==null||!isFinite(x)) return "–"; return x.toFixed(d).replace(".",","); }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+  function round(x,d){ var m=Math.pow(10,d); return Math.round((x+Number.EPSILON)*m)/m; }
+
+  /* ---------- hitung ---------- */
+  function compute(){
+    var wsum = st.w.reduce(function(a,b){return a+(Number(b)||0);},0);
+    var raws = st.students.map(function(p){
+      if(wsum<=0) return 0;
+      var t=0; for(var k=0;k<6;k++){ t += (num(p.s[k])||0) * (Number(st.w[k])||0); }
+      return t/wsum;
+    });
+    var rmin = Math.min.apply(null,raws), rmax = Math.max.apply(null,raws);
+    var tmin = Number(st.tmin), tmax = Number(st.tmax);
+    if(!isFinite(tmin)) tmin=0; if(!isFinite(tmax)) tmax=100;
+    var d = Number(st.dec)||0;
+    var fins = raws.map(function(r){
+      var f = (rmax===rmin) ? tmax : tmin + (r-rmin)*(tmax-tmin)/(rmax-rmin);
+      if(st.nodrop && f<r) f=r;
+      return round(f,d);
+    });
+    var ranks = fins.map(function(f){ var c=1; for(var i=0;i<fins.length;i++){ if(fins[i]>f) c++; } return c; });
+    return {raws:raws, fins:fins, ranks:ranks, wsum:wsum, d:d};
+  }
+
+  /* ---------- tampilan ---------- */
+  function renderWeights(){
+    $("weights").innerHTML = COMP.map(function(c,k){
+      return '<div class="fld"><label for="w'+k+'">'+c+'</label><div class="inwrap"><input id="w'+k+'" data-w="'+k+'" type="number" inputmode="decimal" min="0" max="100" step="1" value="'+esc(st.w[k])+'"><span>%</span></div></div>';
+    }).join("");
+  }
+  function renderHead(){
+    thead.innerHTML = '<tr><th class="no">#</th><th class="nm">Nama siswa</th>'+
+      COMP.map(function(c,k){return '<th>'+c+'<small data-wl="'+k+'"></small></th>';}).join("")+
+      '<th>Nilai asli</th><th>Nilai akhir</th><th>Peringkat</th><th></th></tr>';
+  }
+  function order(c){
+    var idx = st.students.map(function(_,i){return i;});
+    if(st.sort==="rank"){ idx.sort(function(a,b){ return c.ranks[a]-c.ranks[b] || a-b; }); }
+    return idx;
+  }
+  function renderRows(){
+    var c = compute(), idx = order(c);
+    if(!idx.length){
+      tbody.innerHTML = '<tr><td colspan="11" class="empty" style="text-align:center">Belum ada siswa. Tekan Tambah siswa atau Tempel dari Excel.</td></tr>';
+    } else {
+      tbody.innerHTML = idx.map(function(i,pos){
+        var p = st.students[i];
+        return '<tr data-i="'+i+'"><td class="no">'+(pos+1)+'</td>'+
+          '<td class="nm"><input data-f="n" value="'+esc(p.n)+'" placeholder="Nama siswa" aria-label="Nama siswa"></td>'+
+          p.s.map(function(v,k){return '<td><input data-f="'+k+'" inputmode="decimal" value="'+esc(v)+'" aria-label="'+COMP[k]+'"></td>';}).join("")+
+          '<td class="raw"></td><td class="fin"></td><td class="rk"></td>'+
+          '<td class="act"><button class="del" type="button" data-del aria-label="Hapus siswa">×</button></td></tr>';
+      }).join("");
+    }
+    paint();
+  }
+  function paint(){
+    var c = compute(), n = st.students.length, d = c.d;
+    // bobot
+    var wt = c.wsum, ok = Math.abs(wt-100)<0.0001;
+    var pill = $("wTotal"); pill.textContent = "Total "+fmt(wt,wt%1?1:0)+"%"; pill.className = "pill"+(ok?"":" warn");
+    $("wHint").textContent = ok ? "Total bobot sudah 100%." : "Total bobot bukan 100%. Nilai tetap dihitung proporsional terhadap total bobot.";
+    COMP.forEach(function(_,k){ var el = thead.querySelector('[data-wl="'+k+'"]'); if(el) el.textContent = fmt(Number(st.w[k])||0,0)+"%"; });
+    // baris
+    var rows = tbody.querySelectorAll("tr[data-i]");
+    for(var r=0;r<rows.length;r++){
+      var i = Number(rows[r].getAttribute("data-i"));
+      rows[r].querySelector(".raw").textContent = fmt(c.raws[i],2);
+      rows[r].querySelector(".fin").textContent = fmt(c.fins[i],d);
+      var rk = rows[r].querySelector(".rk"); rk.textContent = c.ranks[i]; rk.className = "rk"+(c.ranks[i]<=3?" top":"");
+      var ins = rows[r].querySelectorAll("td input.sc, td input[data-f]");
+      for(var q=0;q<ins.length;q++){
+        var f = ins[q].getAttribute("data-f"); if(f==="n") continue;
+        var v = num(ins[q].value); ins[q].classList.toggle("over", v!=null && (v<0||v>100));
+      }
+    }
+    // ringkasan
+    var avg = function(a){ return a.length? a.reduce(function(x,y){return x+y;},0)/a.length : null; };
+    var minOf = function(a){ return a.length? Math.min.apply(null,a):null; }, maxOf = function(a){ return a.length? Math.max.apply(null,a):null; };
+    $("stats").innerHTML =
+      '<div class="stat"><small>Rata-rata asli</small><b>'+fmt(avg(c.raws),1)+'</b><em>terendah '+fmt(minOf(c.raws),1)+' · tertinggi '+fmt(maxOf(c.raws),1)+'</em></div>'+
+      '<div class="stat hl"><small>Rata-rata setelah katrol</small><b>'+fmt(avg(c.fins),Math.max(d,1))+'</b><em>naik '+fmt(avg(c.fins)==null?null:avg(c.fins)-avg(c.raws),1)+' poin</em></div>'+
+      '<div class="stat"><small>Nilai akhir terendah</small><b>'+fmt(minOf(c.fins),d)+'</b><em>target '+fmt(Number(st.tmin),0)+'</em></div>'+
+      '<div class="stat"><small>Nilai akhir tertinggi</small><b>'+fmt(maxOf(c.fins),d)+'</b><em>target '+fmt(Number(st.tmax),0)+'</em></div>';
+    $("count").textContent = n+" siswa";
+    $("sampleNote").hidden = !st.sample;
+    $("sortInput").setAttribute("aria-pressed", st.sort==="input");
+    $("sortRank").setAttribute("aria-pressed", st.sort==="rank");
+    var warn = Number(st.tmin) > Number(st.tmax);
+    if(warn) say("Target terendah lebih besar dari target tertinggi. Perbaiki angka target.", true);
+  }
+  var msgT;
+  function say(t, err){
+    var m=$("msg"); m.textContent=t; m.className="msg"+(err?" err":"");
+    clearTimeout(msgT); msgT=setTimeout(function(){m.textContent="";},4000);
+  }
+
+  /* ---------- aksi ---------- */
+  $("weights").addEventListener("input",function(e){
+    var k = e.target.getAttribute("data-w"); if(k==null) return;
+    var v = num(e.target.value); st.w[k] = v==null?0:v; save(); paint();
+  });
+  $("tmin").addEventListener("input",function(e){ var v=num(e.target.value); st.tmin = v==null?0:v; save(); paint(); });
+  $("tmax").addEventListener("input",function(e){ var v=num(e.target.value); st.tmax = v==null?0:v; save(); paint(); });
+  $("dec").addEventListener("change",function(e){ st.dec = Number(e.target.value); save(); paint(); });
+  $("nodrop").addEventListener("change",function(e){ st.nodrop = e.target.checked; save(); paint(); });
+
+  tbody.addEventListener("input",function(e){
+    var tr = e.target.closest("tr[data-i]"); if(!tr) return;
+    var i = Number(tr.getAttribute("data-i")), f = e.target.getAttribute("data-f");
+    if(f==null) return;
+    if(f==="n") st.students[i].n = e.target.value; else st.students[i].s[Number(f)] = e.target.value;
+    st.sample = false; save(); paint();
+  });
+  tbody.addEventListener("change",function(){ if(st.sort==="rank") renderRows(); });
+  tbody.addEventListener("click",function(e){
+    var b = e.target.closest("[data-del]"); if(!b) return;
+    var i = Number(b.closest("tr").getAttribute("data-i"));
+    st.students.splice(i,1); save(); renderRows();
+  });
+  $("btnAdd").addEventListener("click",function(){
+    st.sample=false; st.students.push({n:"",s:["","","","","",""]}); save(); renderRows();
+    var rows = tbody.querySelectorAll("tr[data-i]"); var last = rows[rows.length-1];
+    if(last){ var inp = last.querySelector("input"); inp.focus(); last.scrollIntoView({block:"nearest"}); }
+  });
+  $("sortInput").addEventListener("click",function(){ st.sort="input"; save(); renderRows(); });
+  $("sortRank").addEventListener("click",function(){ st.sort="rank"; save(); renderRows(); });
+
+  $("btnClear").addEventListener("click",function(){
+    if(!st.students.length) return;
+    if(this.getAttribute("data-arm")!=="1"){
+      this.setAttribute("data-arm","1"); this.textContent="Tekan lagi untuk menghapus semua";
+      var self=this; setTimeout(function(){ self.removeAttribute("data-arm"); self.textContent="Kosongkan"; },3000); return;
+    }
+    this.removeAttribute("data-arm"); this.textContent="Kosongkan";
+    st.students=[]; st.sample=false; save(); renderRows(); say("Semua data siswa dihapus.");
+  });
+
+  // tempel dari Excel
+  $("btnImp").addEventListener("click",function(){ $("imp").classList.toggle("open"); if($("imp").classList.contains("open")) $("impText").focus(); });
+  $("impClose").addEventListener("click",function(){ $("imp").classList.remove("open"); });
+  function parsePaste(txt){
+    var lines = txt.split(/\r?\n/).filter(function(l){return l.trim()!=="";});
+    var out = [];
+    lines.forEach(function(l,li){
+      var cells = l.indexOf("\t")>=0 ? l.split("\t") : (l.indexOf(";")>=0 ? l.split(";") : [l]);
+      var name = (cells[0]||"").trim(), sc = cells.slice(1,7).map(function(x){return String(x||"").trim();});
+      while(sc.length<6) sc.push("");
+      if(li===0 && cells.length>1 && sc.every(function(x){return x===""||num(x)==null;})) return; // baris judul
+      out.push({n:name, s:sc});
+    });
+    return out;
+  }
+  function doImport(replace){
+    var rows = parsePaste($("impText").value);
+    if(!rows.length){ say("Tidak ada data untuk dimasukkan. Tempel dulu dari Excel.", true); return; }
+    if(replace) st.students = rows; else st.students = st.students.concat(rows);
+    st.sample=false; save(); renderRows(); $("impText").value=""; $("imp").classList.remove("open");
+    say(rows.length+" siswa dimasukkan.");
+  }
+  $("impReplace").addEventListener("click",function(){ doImport(true); });
+  $("impAppend").addEventListener("click",function(){ doImport(false); });
+
+  // salin hasil
+  $("btnCopy").addEventListener("click",function(){
+    var c = compute(), d = c.d;
+    var lines = [["No","Nama"].concat(COMP,["Nilai asli","Nilai akhir","Peringkat"]).join("\t")];
+    st.students.forEach(function(p,i){
+      lines.push([i+1,p.n].concat(p.s.map(function(x){return num(x)==null?"":String(num(x)).replace(".",",");}),
+        [fmt(c.raws[i],2), fmt(c.fins[i],d), c.ranks[i]]).join("\t"));
+    });
+    var text = lines.join("\n");
+    var done = function(){ say("Tersalin. Tempel di Excel atau Google Sheets."); };
+    var fallback = function(){
+      $("imp").classList.add("open"); $("impText").value = text; $("impText").select();
+      say("Salin otomatis ditolak. Teks hasil ada di kotak tempel, salin manual.", true);
+    };
+    try{ navigator.clipboard.writeText(text).then(done, fallback); }catch(e){ fallback(); }
+  });
+
+  /* ---------- awal ---------- */
+  $("tmin").value = st.tmin; $("tmax").value = st.tmax; $("dec").value = String(st.dec); $("nodrop").checked = !!st.nodrop;
+  renderWeights(); renderHead(); renderRows();
+})();
+</script>
+</body>
+</html>
